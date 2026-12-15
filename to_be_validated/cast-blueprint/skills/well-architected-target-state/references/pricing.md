@@ -1,7 +1,7 @@
 # Cost estimation
 
 ## Azure — live prices
-Run `node scripts/azure-prices.mjs eastus > az.json` (public, read-only Azure Retail Prices API, no account). It returns meters for Container Apps, PostgreSQL, Redis, Blob, Front Door, Static Web Apps, Key Vault, Container Registry and Log Analytics. Pick meters with care:
+Run `node scripts/azure-prices.mjs eastus > az.json` (add `mysql` or `sqlserver` as a second argument for those databases; default postgresql) (public, read-only Azure Retail Prices API, no account). It returns meters for Container Apps, PostgreSQL, Redis, Blob, Front Door, Static Web Apps, Key Vault, Container Registry and Log Analytics. Pick meters with care:
 - Container Apps: `Standard vCPU Active Usage` (per second), `Standard Memory Active Usage` (per GiB-second), `Standard Requests` (per 1M); an `Environment Management Hour` meter appeared effective 2026-09-01.
 - PostgreSQL Flexible Server: product `… General Purpose Ddsv5 Series Compute`, skus are whole servers (`4 vCore` = $/hour for 4 vCores → divide for per-vCore). Storage per GB-month was not in the pull (use ≈ $0.115 and label it).
 - Redis: `Premium P1 Cache` (zone redundancy), `Standard C1` for non-prod.

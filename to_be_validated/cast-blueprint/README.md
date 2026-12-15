@@ -58,7 +58,8 @@ Demonstration only
 User prompt ("Build the CAST Blueprint for <app>") → discovery through the CAST Imaging MCP → confirm the application set and showcase domain → read the code behind key transactions → build the sections in dependency order (Spec → Rules → Stories → Diagrams → Debt → Customer Context → To-be Design → Target State → Costs → Plan → ROI → Executive Summary) → verify the numbers against the raw results → test in a browser → human review of the page before it is shown to a customer.
 
 ## Pre-requisites
-- **CAST Imaging:** the target application analyzed in CAST Imaging, with the CAST Imaging MCP gateway configured in the AI IDE. Use a placeholder URL and your own API key; none are included here. Semantic search improves results but isn't required.
+- **CAST Imaging:** the target application analyzed in CAST Imaging, with the CAST Imaging MCP gateway configured in the AI IDE. The connection can have any name: the skills find it by its tool names (`…__run_structural_search_function` and the like), and ask only if several Imaging connections exist or none does. To use a specific one, name it in the prompt ("Build the CAST Blueprint for `<app>` using my `<connection>` connection"). Use a placeholder URL and your own API key; none are included here. Semantic search improves results but isn't required: if it is not configured, or fails on your server, the skills fall back to structural calls, Cypher and reading the source.
+- **Source code:** keep a local checkout of the analysed application when you can. Imaging does not always return code snippets, and the skills read the source for rules and defects.
 - **AI IDE:** Claude Code (this folder is a Claude Code plugin: `.claude-plugin/plugin.json` + `skills/`). The skills are plain Markdown and can be adapted to other assistants.
 - **Tools:** a browser to view the page, and Node.js for the icon embedder and the example build scripts.
 - **Network:** internet access to pull live Azure list prices (optional; `references/pricing.md` holds a dated snapshot).
@@ -92,6 +93,6 @@ User prompt ("Build the CAST Blueprint for <app>") → discovery through the CAS
 | `skills/blueprint-running-costs/` | Monthly and annual run cost from list prices |
 | `skills/blueprint-modernization-plan/` | Phases, work packages, effort, Gantt, manual vs AI-assisted; Remediation Plan variant |
 | `skills/blueprint-roi/` | Payback, 3- and 5-year net, three scenarios |
-| `examples/shopizer/index.html` | Shopizer (Java/Spring) Blueprint with all four focus areas, To-be Design and chat. Open it in a browser |
+| `examples/shopizer/index.html` | Redirect to the Shopizer (Java/Spring) Blueprint, `skills/cast-blueprint/assets/blueprint-template.html`, which has all four focus areas, To-be Design and chat. The 612 KB page is stored once. Open it in a browser |
 | `examples/carddemo/` | CardDemo (COBOL/CICS) Blueprint: `index.html`, plus `build.mjs`, `src/` and `engine-template.html` to rebuild it |
 | `examples/grandnode/` | GrandNode (.NET + MongoDB) Blueprint: `index.html`, plus `build.mjs` and `src/` (it uses the CardDemo engine template) |

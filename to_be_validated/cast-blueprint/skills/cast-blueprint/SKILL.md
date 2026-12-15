@@ -49,7 +49,8 @@ A docked right-hand panel on every page, splash included; open state and convers
 | Return on Investment | `blueprint-roi` | costs, plan, context |
 
 ## Workflow for a new application
-1. **Discover** (`imaging-queries.md` §1): applications, stats, layers, transactions, quality summary, packages, CVEs. Confirm the application set with the user (front ends and back end usually belong together). Check whether the semantic layer exists; if it doesn't, plan on `object_details` with `focus:"code"`.
+0. **Connect to CAST Imaging** (`imaging-queries.md` §0). Find the Imaging connection by its tool names (they end in `…__run_structural_search_function`, `…__run_semantic_search_function`, `…__run_text2graph_function`), whatever the connection is called, so the user does not have to name it. Ask only if several connections match or none does; stop if Imaging is not connected. If the prompt names a connection, use that one. Load the tools once, call `gateway_health`, and pass the full tool names to any helper agent that builds a section.
+1. **Discover** (`imaging-queries.md` §1): applications, stats, layers, transactions, quality summary, packages, CVEs. Confirm the application set with the user (front ends and back end usually belong together). Check whether the semantic layer exists *and works* (a healthy gateway can still fail semantic calls, for example on an unsupported embedding provider); if it doesn't, plan on structural calls, Cypher and reading the source. `object_details` with `focus:"code"` often returns no snippet, so keep the local checkout at hand.
 2. **Pick the showcase domain.** Go deep on one domain (the revenue path or the one with the largest transactions) and list the others as "available on request". If there are no domain tags, group by namespace, URL or program and label the grouping Inferred.
 3. **Read the code that matters.** Mismatches between intent and behaviour become clarifications C-## with the source excerpt.
 4. **Build the sections in dependency order:** Spec → Rules → Stories → Diagrams → Debt → Context → To-be Design → Target State → Costs → Plan (and its remediation variant) → ROI → Executive Summary (with the four `execFrame` variants) → chat intents. Then go back to the Debt CVE tab to link its WP-## IDs.
@@ -70,6 +71,7 @@ A docked right-hand panel on every page, splash included; open state and convers
 
 - Each tag opens the evidence drawer. A grounding bar per page (`paintGrounding()`) counts statements by type. Build statement lists once, because repeated `X()`/`I()` calls inflate the counts.
 - Anything you conclude from reading source yourself is **Inferred**, and the page shows the code.
+- **Never invent evidence.** A finding, CVE description, rule or number may appear only if a query result or source code shown on the page supports it. If Imaging did not return a description or a value, write "not returned by Imaging" instead of filling it from memory. Helper agents get this rule too.
 
 **Evidence registry.** `EV[id] = { t: title, q: MCP call or Cypher, r: returned values or code excerpt }`. Every `X()` references at least one EV id.
 

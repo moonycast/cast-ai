@@ -19,7 +19,7 @@ The goal is a target architecture a real architect would defend: every choice tr
 4. **Weight the pillars by the customer's ranked drivers** (rank 1 = 3, rank 2 = 2, rank 3 = 1): Scalability→Performance, Security & compliance→Security, Cost reduction→Cost, Delivery speed / end of support→Operational excellence, Resilience→Reliability. Order the pillar section by weight. Azure has 5 pillars, AWS adds Sustainability, Google Cloud names them differently (see catalog).
 5. **Write ADRs**: decision, rejected alternatives, because (cite customer answer / finding / pillar).
 6. **Draw the diagram** in the provider's style: users → edge (CDN + WAF) → region box (network, zones) with web / application / data / platform tiers → external services; secondary region as a dashed box when multi-region or DR. Use official provider icons if available (download needs user consent; the `cast-blueprint` skill has `assets/build-icons.mjs`).
-7. **Estimate cost** with `references/pricing.md` — pull live Azure prices with `scripts/azure-prices.mjs <region>`; AWS/GCP use the approximate table and must be labeled "approximate, not live".
+7. **Estimate cost** with `references/pricing.md` — pull live Azure prices with `scripts/azure-prices.mjs <region> [engine]` (engine = postgresql by default, or mysql, sqlserver: pick the app's database); AWS/GCP use the approximate table and must be labeled "approximate, not live".
 
 ## Output shape
 Recommendation paragraph · diagram · today→target table (Today | what CAST/customer says | Target | Why) · pillars · ADR log · assumptions · cost (monthly, peak month, annual range, by service, non-prod, today vs target, sensitivity, not included, assumptions).

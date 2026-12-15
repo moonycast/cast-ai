@@ -5,7 +5,7 @@ description: Estimate the monthly and annual cloud running cost of a CAST Bluepr
 
 # Blueprint — Estimated Running Costs
 
-Pricing method, unit-price tables and the live Azure price script (`scripts/azure-prices.mjs <region>`) live in **`well-architected-target-state`** (`references/pricing.md`). This skill defines the Blueprint page.
+Pricing method, unit-price tables and the live Azure price script (`scripts/azure-prices.mjs <region> [engine]`, engine = postgresql, mysql or sqlserver) live in **`well-architected-target-state`** (`references/pricing.md`). This skill defines the Blueprint page.
 
 ## Inputs
 - Target State: `tsModel()` → services per provider (runtime, database, cache, object storage, edge, secrets, registry, observability, messaging, API management, batch).

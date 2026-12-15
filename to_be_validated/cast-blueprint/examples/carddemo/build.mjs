@@ -1,37 +1,52 @@
-// Assembles carddemo/index.html: the Shopizer Blueprint shell and generic engine + CardDemo content.
+// Assembles carddemo/index.html: the Shopizer Blueprint shell and generic engine (engine-template.html, frozen) + CardDemo content (src/*.js).
+// Run from this folder:  node build.mjs   (output is LF; compare with the committed index.html ignoring line endings).
+//
+// Chunks of the engine are located by a marker (the text a line starts with) plus a line count, not by absolute line numbers,
+// and each chunk's last line is checked, so a drifted engine-template.html makes the build fail loudly instead of emitting a broken page.
 import { readFileSync, writeFileSync } from "fs";
-const T = readFileSync("engine-template.html", "utf8").split("\n");
-const L = (a, b) => T.slice(a - 1, b).join("\n");          // 1-based inclusive line range from the template
-const S = f => readFileSync(`src/${f}`, "utf8");
+const T = readFileSync("engine-template.html", "utf8").replace(/\r\n/g, "\n").split("\n");
+const S = f => readFileSync(`src/${f}`, "utf8").replace(/\r\n/g, "\n");
 
-const head = L(1, 693)
+// blk(marker, count, lastLineStartsWith): `count` lines starting at the unique line that starts with `marker`
+const blk = (marker, count, last) => {
+  const hits = T.map((l, i) => l.startsWith(marker) ? i : -1).filter(i => i >= 0);
+  if (hits.length !== 1) throw new Error(`marker "${marker}" matched ${hits.length} lines in engine-template.html (expected 1)`);
+  const lines = T.slice(hits[0], hits[0] + count);
+  if (!lines[lines.length - 1].startsWith(last)) throw new Error(`chunk "${marker}": expected last line to start with "${last}" but got "${lines[lines.length - 1].slice(0, 60)}"`);
+  return lines.join("\n");
+};
+
+// Head = HTML + CSS up to and including the opening <script> line.
+const headEnd = T.indexOf("<script>");
+const head = T.slice(0, headEnd + 1).join("\n")
+  .replace("<title>CAST Blueprint</title>", "<title>CAST Blueprint — CardDemo</title>")
   .replace("<h3>Shopizer e-commerce platform</h3>", "<h3>CardDemo credit card platform</h3>")
   .replace("Reading the CAST Imaging analysis for 3 applications", "Reading the CAST Imaging analysis for CardDemo-Cobol");
 
 const parts = [
   head,
   S("01-core.js"),
-  L(971, 975),            // docHead
-  L(1098, 1109),          // paintGrounding
-  L(1114, 1114),          // esc
+  blk("function docHead(", 5, "}"),                     // docHead
+  blk("function paintGrounding(){", 12, "}"),           // paintGrounding
+  blk("const esc = s =>", 1, "const esc"),              // esc
   S("02-spec.js"),
-  L(1669, 1696),          // export modal
-  L(1939, 1962).replace("cart-checkout.feature", "transactions-billing.feature"),   // ruleCard, rulesCatalog
+  blk("let xFile = 0, X_FILES = EXPORT_FILES;", 28, "}"),   // export modal
+  blk("function ruleCard(r){", 24, "}").replace("cart-checkout.feature", "transactions-billing.feature"),   // ruleCard, rulesCatalog
   S("03-rules-stories.js"),
-  L(2078, 2112).replace("<b>Endpoint</b>", "<b>Entry point</b>"),                   // story cards
-  L(2145, 2149),          // acText
+  blk("let storyFocus = null;", 35, "}").replace("<b>Endpoint</b>", "<b>Entry point</b>"),                   // story cards
+  blk("function acText(s){", 5, "}"),                   // acText
   S("04-diagrams.js"),
-  L(2626, 2652),          // seqSVG, seqMermaid
+  blk("function seqSVG(S){", 27, "}"),                  // seqSVG, seqMermaid
   S("05-debt-ctx.js"),
-  L(2891, 2907),          // debtItem, debtRegister
-  L(3012, 3040).replace('localStorage.getItem("blueprint-ctx")', "localStorage.getItem(CTX_KEY)").replace('localStorage.setItem("blueprint-ctx"', "localStorage.setItem(CTX_KEY"),
-  L(3042, 3072),          // C(), openCustomer, ctxField
-  L(3074, 3087),          // ctxSummary
-  L(3103, 3103),          // CLOUD_ICONS (official provider icons)
-  L(3343, 3366),          // HRS, SECS, PRICES
+  blk("function debtItem(d){", 17, "}"),                // debtItem, debtRegister
+  blk("let CTX = {};", 29, "").replace('localStorage.getItem("blueprint-ctx")', "localStorage.getItem(CTX_KEY)").replace('localStorage.setItem("blueprint-ctx"', "localStorage.setItem(CTX_KEY"),
+  blk("function C(text, ...fields){", 31, "}"),         // C(), openCustomer, ctxField
+  blk("function ctxSummary(){", 14, "}"),               // ctxSummary
+  blk("const CLOUD_ICONS = ", 1, "const CLOUD_ICONS"),   // official provider icons
+  blk("const HRS = 730, SECS = 2592000;", 24, "};"),     // HRS, SECS, PRICES
   S("06-plan.js"),
-  L(3740, 3754),          // roiCurve
-  L(3852, 3880),          // evidence drawer, toast
+  blk("function roiCurve(r){", 15, ""),                 // roiCurve
+  blk("function evCard(id){", 29, "let tt; function toast("),   // evidence drawer, toast
   "ctxLoad();\nrender();\n</script>\n</body>\n</html>\n",
 ];
 const out = parts.join("\n");

@@ -706,6 +706,17 @@ body.ask-open .askpanel{transform:none;visibility:visible}
   .doc-head{flex-direction:column}.finding{grid-template-columns:1fr}.rec{grid-template-columns:36px 1fr}.rec .horizon{grid-column:2}
   .app{grid-template-columns:1fr}.app .nums{grid-row:auto;grid-column:auto;text-align:left}.crumb{display:none}
 }
+/* phone width (375px): no page-level horizontal scroll. Grounding tags and KPI boxes wrap; wide tables scroll inside their own .tblwrap */
+@media (max-width:640px){
+  .gtag{white-space:normal;max-width:100%;width:auto}
+  .grounding{flex-wrap:wrap}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kpi{min-width:0;overflow-wrap:anywhere}
+  .kpi .v{font-size:clamp(16px,6vw,24px)}
+  .tabs{max-width:100%}
+  .tbrow>*,.tbcols>*{min-width:0}
+  .tblwrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
 </style>
 </head>
 <body>
@@ -2411,7 +2422,7 @@ const CRUD = [ // table, {domain: 'r'|'w'}
 const BLAST_IN = ["POST /api/v1/cart","GET /api/v1/cart/{code}","PUT /api/v1/cart/{code}","POST /api/v1/cart/{code}/multi","DELETE /api/v1/cart/{code}/product/{id}","POST /api/v1/cart/{code}/promo/{promo}","GET /api/v1/cart/{code}/total","POST /api/v1/cart/{code}/checkout","GET /api/v1/auth/cart/{code}/total","POST /api/v1/auth/cart/{code}/checkout","GET /api/v1/auth/customer/cart","GET /api/v1/auth/customer/{id}/cart"];
 const BLAST_OUT = ["GET /api/v1/category/{id}/manufacturer","POST /api/v1/customer/register","POST /api/v1/private/catalog/{id}","… /private/product/{id}/inventory/{id}/price","… /private/product/{id}/price/{id}","… /private/product/{id}/prices","… /api/v1/private/store","… /api/v1/private/store/{id}","GET /api/v1/shipping/country"];
 
-let diagId = "context", diagView = "diagram", chordFocus = "Checkout", crudAll = false;
+let diagId = "context", diagView = "diagram", chordFocus, crudAll = false; // chordFocus: undefined = derive the default from the data (see defaultChordFocus), null = no focus, else a DOMS id
 const DIAGS = [
   ["context","System context","Who and what does Shopizer interact with?","System","2 actors · 5 external service groups"],
   ["containers","Containers","What are the deployable pieces and how do they talk?","System","3 applications · 19,968 objects → 7 boxes"],
@@ -2423,6 +2434,18 @@ const DIAGS = [
   ["integrations","Integration map","Which external services, through which libraries?","System","33 packages → 8 groups"],
 ];
 
+// Default focus for the domain map, derived from the data: the largest domain on the revenue path (DEBT_DOMS flag),
+// else the most-coupled domain (sum of DLINKS weights), else the first domain. Returns null when there are no domains.
+function defaultChordFocus(){
+  const ids = new Set((typeof DOMS!=="undefined" ? DOMS : []).map(d=>d[0]));
+  if (!ids.size) return null;
+  const size = id => DOMS.find(d=>d[0]===id)[3] || 0;
+  const rev = (typeof DEBT_DOMS!=="undefined" ? DEBT_DOMS : []).filter(d=>d[5] && ids.has(d[0])).map(d=>d[0]);
+  if (rev.length) return rev.sort((a,b)=>size(b)-size(a))[0];
+  const tot = {}; (typeof DLINKS!=="undefined" ? DLINKS : []).forEach(([s,t,w])=>{ if(ids.has(s)) tot[s]=(tot[s]||0)+w; if(ids.has(t)) tot[t]=(tot[t]||0)+w; });
+  const top = Object.entries(tot).sort((a,b)=>b[1]-a[1])[0];
+  return top ? top[0] : DOMS[0][0];
+}
 function setDiag(id){ diagId = id; diagView = "diagram"; redrawDiag(); }
 function setDiagView(v){ diagView = v; redrawDiag(); }
 function redrawDiag(){ document.getElementById("doc").innerHTML = techDiagrams(); paintGrounding(); afterDiagram(); }
@@ -2540,8 +2563,11 @@ const DRAW = {
   },
   domains(){
     const cx=330, cy=290, R=205, n=DOMS.length;
+    // focus must be one of this page's domains: resolve the default lazily, and drop a stale id (e.g. data from another app)
+    if (chordFocus === undefined) chordFocus = defaultChordFocus();
+    if (chordFocus && !DOMS.some(d=>d[0]===chordFocus)) chordFocus = null;
     const pos = {}; DOMS.forEach((d,i)=>{ const a = -Math.PI/2 + i*2*Math.PI/n; pos[d[0]] = [cx+R*Math.cos(a), cy+R*Math.sin(a), a]; });
-    const pairs = {}; DLINKS.forEach(([s,t,w])=>{ const k=[s,t].sort().join("|"); pairs[k] = pairs[k]||{a:[s,t].sort()[0],b:[s,t].sort()[1],ab:0,ba:0}; if(s===pairs[k].a) pairs[k].ab+=w; else pairs[k].ba+=w; });
+    const pairs = {}; DLINKS.filter(([s,t])=>pos[s]&&pos[t]).forEach(([s,t,w])=>{ const k=[s,t].sort().join("|"); pairs[k] = pairs[k]||{a:[s,t].sort()[0],b:[s,t].sort()[1],ab:0,ba:0}; if(s===pairs[k].a) pairs[k].ab+=w; else pairs[k].ba+=w; });
     const edges = Object.values(pairs).map(p=>({...p, w:p.ab+p.ba, two: p.ab>=100 && p.ba>=100}));
     const f = chordFocus;
     const paths = edges.sort((x,y)=>x.w-y.w).map(e=>{
@@ -2560,7 +2586,7 @@ const DRAW = {
     // side panel
     let side = `<h5>Click a domain</h5><div class="sub">to see what it depends on and what depends on it</div>`;
     if (f) {
-      const lab = id => DOMS.find(d=>d[0]===id)[1];
+      const lab = id => (DOMS.find(d=>d[0]===id)||[id,id])[1];
       const out = DLINKS.filter(l=>l[0]===f).sort((a,b)=>b[2]-a[2]), inn = DLINKS.filter(l=>l[1]===f).sort((a,b)=>b[2]-a[2]);
       const two = new Set(edges.filter(e=>e.two && (e.a===f||e.b===f)).map(e=>e.a===f?e.b:e.a));
       side = `<h5>${lab(f)}</h5><div class="sub">${DOMS.find(d=>d[0]===f)[3].toLocaleString()} tagged members</div>
@@ -2639,7 +2665,7 @@ const MERMAID = {
   svc -- SDK --> obj
   svc -- HTTP / SDK --> ext`,
   domains: () => {
-    const lab = id => DOMS.find(d=>d[0]===id)[1];
+    const lab = id => (DOMS.find(d=>d[0]===id)||[id,id])[1];
     const L = ["flowchart LR"];
     Object.entries(LANES).forEach(([k,[n]])=>{ L.push(`  subgraph ${k}[${n}]`); DOMS.filter(d=>d[2]===k).forEach(d=>L.push(`    ${d[0]}[${d[1]}]`)); L.push("  end"); });
     DLINKS.filter(l=>l[2]>=150).forEach(l=>L.push(`  ${l[0]} -- ${l[2]} --> ${l[1]}`));
@@ -4059,7 +4085,16 @@ function COST_FILES(){
 /* =====================================================================
    MODERNIZATION PLAN — order of operations, timeline, gates, effort, work packages
    ===================================================================== */
-const PLAN_START = new Date(2026,9,5);
+// The plan starts on the next Monday on or after today (computed when the page loads), so a generated Blueprint never opens
+// with a plan that began in the past. Everything below (freeze windows, deadline, Gantt axis, ROI horizon) hangs off this date.
+const PLAN_START = (()=>{ const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + (8 - t.getDay()) % 7); })();
+// Holiday change freeze, Nov 15 – Jan 5, anchored to the calendar: the first freeze that begins at least 41 days (the original
+// plan's Oct 5 -> Nov 15 lead) after the plan start, and the one a year later. Returns [[start,end],[start,end]].
+function holidayFreezes(start){
+  let y = start.getFullYear(); const min = new Date(start.getFullYear(), start.getMonth(), start.getDate()+41);
+  while (new Date(y,10,15) < min) y++;
+  return [[new Date(y,10,15), new Date(y+1,0,5)], [new Date(y+1,10,15), new Date(y+2,0,5)]];
+}
 const PHASES = [
   // id, name, goal, manual weeks, AI factor on duration
   ["P0","Decide & prepare","Answer the open questions, stand up the cloud foundation and the safety net.",8,0.9],
@@ -4097,7 +4132,8 @@ const RATE = 4000; // blended delivery cost per person-week — planning assumpt
 const OVERHEAD = 0.35; // program management, QA coordination, change management
 let planMode = "manual";
 
-const addW = (d,w) => new Date(d.getTime() + w*7*864e5);
+// add weeks keeping the wall-clock time across daylight-saving changes (otherwise a date can land at 23:00 the day before)
+const addW = (d,w) => { const r = new Date(d.getTime() + w*7*864e5); r.setTime(r.getTime() + (r.getTimezoneOffset()-d.getTimezoneOffset())*6e4); return r; };
 const fmtD = d => d.toLocaleDateString("en-US",{month:"short",year:"numeric"});
 const fmtDay = d => d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 
@@ -4108,17 +4144,17 @@ function planModel(mode){
   const k8sGap = m && m.runKind==="k8s" && !skills.includes("Kubernetes");
   const wps = WPS.filter(w=> w[10]!=="skill" || gap || k8sGap);
   const freeze = ctxVal("peaks") && ctxVal("peaks")!=="None";
-  const fr1 = [new Date(2026,10,15), new Date(2027,0,5)], fr2 = [new Date(2027,10,15), new Date(2028,0,5)];
+  const [fr1, fr2] = holidayFreezes(PLAN_START);
   const dl = { "< 6 months":6, "6–12 months":12, "12–24 months":24 }[ctxVal("deadline")];
   const deadline = dl ? new Date(PLAN_START.getFullYear(), PLAN_START.getMonth()+dl, 0) : null;
   const dur = p => p[3] * (ai ? p[4] : 1);
   const S = {}; // schedule
   S.P0 = [PLAN_START, addW(PLAN_START, dur(PHASES[0]))];
   S.P1 = [addW(PLAN_START,2), addW(PLAN_START, 2+dur(PHASES[1]))];
-  const p2s = new Date(Math.max(S.P0[1], freeze ? fr1[1] : S.P0[1])); S.P2 = [p2s, addW(p2s, dur(PHASES[2]))];
+  const p2s = new Date(freeze && S.P0[1] >= fr1[0] && S.P0[1] < fr1[1] ? fr1[1] : S.P0[1]); S.P2 = [p2s, addW(p2s, dur(PHASES[2]))];
   const p3s = addW(S.P2[1], -2); S.P3 = [p3s, addW(p3s, dur(PHASES[3]))];
   const cutover = addW(S.P3[1], -3);
-  const p4s = freeze ? fr2[1] : addW(S.P3[1], 2); S.P4 = [p4s, addW(p4s, dur(PHASES[4]))];
+  const p4s = freeze ? ([fr1,fr2].find(w=>w[1] > S.P3[1]) || [0,addW(S.P3[1],2)])[1] : addW(S.P3[1], 2); S.P4 = [p4s, addW(p4s, dur(PHASES[4]))];
   const eff = w => [w[3]*(ai?w[5]:1), w[4]*(ai?w[5]:1)];
   const sum = (ph) => wps.filter(w=>ph.includes(w[1])).reduce((a,w)=>{ const e=eff(w); return [a[0]+e[0], a[1]+e[1]]; },[0,0]);
   const core = sum(["P0","P1","P2","P3"]), later = sum(["P4"]);
@@ -4126,11 +4162,11 @@ function planModel(mode){
   const weeks = (S.P3[1]-S.P0[0])/(7*864e5);
   const fte = coreT.map(x=>x/weeks);
   const budgetMap = {"< $250K":[0,250000],"$250K–1M":[250000,1000000],"$1M–3M":[1000000,3000000],"> $3M":[3000000,6000000]};
-  return { ai, wps, S, cutover, freeze, fr1, fr2, deadline, core, coreT, laterT, fte, weeks, gap, k8sGap, cloud, eff, budget: budgetMap[ctxVal("budget")], critical: new Date(2026,10,13) };
+  return { ai, wps, S, cutover, freeze, fr1, fr2, deadline, core, coreT, laterT, fte, weeks, gap, k8sGap, cloud, eff, budget: budgetMap[ctxVal("budget")], critical: new Date(fr1[0].getFullYear(), fr1[0].getMonth(), fr1[0].getDate()-2) };
 }
 
 function planGantt(pm){ // phases, gates, freeze windows and deadline on an 18-month grid (phase 4 runs past the edge)
-  const t0 = new Date(2026,9,1), t1 = new Date(2028,2,1), W = 1000, X0 = 170, span = t1-t0;
+  const t0 = new Date(PLAN_START.getFullYear(), PLAN_START.getMonth(), 1), t1 = new Date(PLAN_START.getFullYear(), PLAN_START.getMonth()+17, 1), W = 1000, X0 = 170, span = t1-t0;
   const x = d => X0 + (Math.min(d,t1)-t0)/span*(W-X0-10);
   const rows = PHASES.map((p,i)=>({p, y: 70 + i*62}));
   const col = { P0:"#463589", P1:"#C4320A", P2:"#624ABB", P3:"#0C0613", P4:"#9A97A0" };
@@ -4139,7 +4175,7 @@ function planGantt(pm){ // phases, gates, freeze windows and deadline on an 18-m
     const xx = x(m); s += `<line x1="${xx}" y1="36" x2="${xx}" y2="380" stroke="#F0EEF3"/>`;
     if (m.getMonth()%3===0) s += `<text x="${xx+3}" y="30" font-size="10.5" fill="#6D6A71">${m.toLocaleDateString("en-US",{month:"short"})} ${String(m.getFullYear()).slice(2)}</text>`;
   }
-  if (pm.freeze) [pm.fr1, pm.fr2].forEach(([a,b])=> s += `<rect x="${x(a)}" y="36" width="${x(b)-x(a)}" height="344" fill="#FEF3F2"/><text x="${(x(a)+x(b))/2}" y="396" text-anchor="middle" font-size="10" font-weight="700" fill="#B42318">holiday freeze</text>`);
+  if (pm.freeze) [pm.fr1, pm.fr2].filter(([a,b])=> a < t1 && b > t0).forEach(([a,b])=> s += `<rect x="${x(a)}" y="36" width="${x(b)-x(a)}" height="344" fill="#FEF3F2"/><text x="${(x(a)+x(b))/2}" y="396" text-anchor="middle" font-size="10" font-weight="700" fill="#B42318">holiday freeze</text>`);
   rows.forEach(({p,y})=>{ const [a,b] = pm.S[p[0]];
     s += `<text x="10" y="${y+17}" font-size="12" font-weight="700" fill="#0C0613">${p[0]} · ${p[1]}</text>
       <rect x="${x(a)}" y="${y}" width="${Math.max(6,x(b)-x(a))}" height="26" rx="6" fill="${col[p[0]]}" opacity="${p[0]==="P4"?.55:1}"/>
